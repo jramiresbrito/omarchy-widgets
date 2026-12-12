@@ -1,5 +1,5 @@
 widget "black mage" {
-  meta { owl: 28; description: "A pixel-art role-playing game (RPG) for your home screen: a mage, archer, druid or knight walks three lands, raids dungeons and fights bosses. Home reacts to your weather, music, mail and calendar."; version: "11.7.1"; license: "MIT"; category: "games" }
+  meta { owl: 28; description: "A pixel-art role-playing game (RPG) for your home screen: a mage, archer, druid or knight walks three lands, raids dungeons and fights bosses. Home reacts to your weather, music, mail and calendar."; version: "11.7.2"; license: "MIT"; category: "games" }
   requires { pacman: [] }
   // Text a person reads. The phone uses this English set.
   strings {
@@ -297,6 +297,7 @@ widget "black mage" {
       zOpen: "Star chart"
       n1112b: "The wind crystal's list takes you into any dungeon it says you can go in. After a trip on a road in another land, it did nothing."
       n115b: "The daily quest to watch the stars from the roof only comes up while the class still has shards of its star to find. Once its star is complete, the day brings another quest in its place."
+      n1172a: "Channel and the master's meditation fill by the clock, to the second: half in 30 seconds, all of it in a minute, at any level. Out there a slow moment on the phone no longer slows them, and at home MP rises every second instead of every half minute."
       n117a: "One button for the mage's spells and one for the druid's beasts, so the skill bar keeps its room. A fight starts with the one its boss is weak to (on a road, the mage's goes by the monster). The dots over the button bring out the rest, the boss's weak spot ringed thick as on the bar: tap one to pick it, and the druid's beast comes out. The mage's button brings them out too."
       n115a: "The mage has a quest of his own in the Journal: Master of mana. Beat all 15 bosses of the Old Lands and the Wildwood as the mage, claim it, and he learns Channel, the Druid master's meditation, for mana. A button on his skill bar sits him down anywhere, at home, on a road or in a dungeon, and his MP fills, empty to full in a minute. He gets up when it's full, when he walks, or from the button; a hit doesn't stand him up. Channeling, he casts nothing: only the companion's skill works."
       n113a: "The Status tab has a Damage page: what each of your hits does now, from your gear, spells, skills, companion, star and relic, and your best at the training dummy."
@@ -1107,6 +1108,7 @@ widget "black mage" {
   // is read. Keep news[0].v the same as meta's version.
   state seenNews = "" persist
   let news = [
+    {v: "11.7.2", date: str.d12dec, items: [str.n1172a]},
     {v: "11.7.1", date: str.d12dec, items: [str.n117a]},
     {v: "11.5", date: str.d12dec, items: [str.n115a, str.n115b]},
     {v: "11.3", date: str.d11dec, items: [str.n113a, str.n113b]},
@@ -1398,6 +1400,10 @@ widget "black mage" {
   state go = {at: -100, fx: 0, fy: 0, tx: 0, ty: 0, hold: 0}
 
   source now = clock every 30s
+  // to the second, for the master's sitting at home: read only by statements, it redraws nothing by itself
+  source tick = clock every 1s
+  // when the time sat out there was last counted (T)
+  state medF = -1
   source cal = android.calendar
 
   let today = fmtTime(now, "yyyy-MM-dd")
@@ -4552,11 +4558,15 @@ widget "black mage" {
       say = {at: T, text: str.medUp(nirvana), color: #c8d4ff}
     }
     // mastered: empty to full in a minute; at home by the clock, so it fills off screen too
-    if chanAll && medAt > 0 && nowS > medAt {
-      mp = min(maxMp, mpNow + (nowS - medAt) * maxMp / 60)
-      medAt = nowS
+    if chanAll && medAt > 0 && (tick ?? nowS) > medAt {
+      mp = min(maxMp, mpNow + ((tick ?? nowS) - medAt) * maxMp / 60)
+      medAt = tick ?? nowS
     }
-    if drMed || mgMed { mp = min(maxMp, mpNow + maxMp / 60) }
+    // out there by the time sat, not by the ticks counted: a slow or a missed one doesn't slow it
+    if drMed || mgMed {
+      mp = min(maxMp, mpNow + (medF >= 0 && T >= medF ? T - medF : 0) * maxMp / 60)
+      medF = T
+    }
   }
   // mastered, Nirvana stays at 5
   when nvAll && nirvana < 5 { nirvana = 5 }
@@ -4574,7 +4584,7 @@ widget "black mage" {
   // he reaches the stone and sits
   when (isDruid || hasChan) && mode == "go" && go.med == true && gPhase >= 1 {
     go = {at: -100, fx: 0, fy: 0, tx: 0, ty: 0, hold: 0}
-    medAt = nowS
+    medAt = chanAll ? tick ?? nowS : nowS
     medInc = incense > 0 && !chanAll
     if incense > 0 && !chanAll { incense = incense - 1 }
     say = {at: T, text: hasChan ? str.chanStart : str.medStart, color: #c8d4ff}
@@ -6510,6 +6520,7 @@ widget "black mage" {
             say = {at: T, text: hasChan ? str.mpFull : str.spFull, color: hasChan ? #8ad8ff : #8af0e0}
           } else {
             adv = merge(adv, {med: true, medT: T, mx0: advPX, my0: advPY, mtx: advPX, mty: advPY, mat: T - 1})
+            medF = T
             say = {at: T, text: hasChan ? str.chanStart : str.medStart, color: #c8d4ff}
             haptic()
           }
@@ -12266,7 +12277,7 @@ widget "black mage" {
                 } else {
                   go = {at: -100, fx: 0, fy: 0, tx: 0, ty: 0, hold: 0}
                   room = {id: "", at: T, until: -100}
-                  medAt = nowS
+                  medAt = chanAll ? tick ?? nowS : nowS
                   medInc = incense > 0 && !nvAll
                   if incense > 0 && !nvAll { incense = incense - 1 }
                   haptic()
