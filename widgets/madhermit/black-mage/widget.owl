@@ -1,5 +1,5 @@
 widget "black mage" {
-  meta { owl: 28; description: "A pixel-art role-playing game (RPG) for your home screen: a mage, archer, druid or knight walks three lands, raids dungeons and fights bosses. Home reacts to your weather, music, mail and calendar."; version: "11.5"; license: "MIT"; category: "games" }
+  meta { owl: 28; description: "A pixel-art role-playing game (RPG) for your home screen: a mage, archer, druid or knight walks three lands, raids dungeons and fights bosses. Home reacts to your weather, music, mail and calendar."; version: "11.7"; license: "MIT"; category: "games" }
   requires { pacman: [] }
   // Text a person reads. The phone uses this English set.
   strings {
@@ -165,6 +165,8 @@ widget "black mage" {
       rustle: "rustle"
       needSpirit: "Not enough Spirit!"
       beastBack: "Rest now"
+      autoWeak: n => "${n}, for its weak spot"
+      autoRes: (n, o) => "${n}: it shrugs off ${o}"
       transPurse: "The Druid and the Knight each keep a purse of their own, and changing to or from either starts the day's quests over."
       beastFades: "The spirit fades…"
       beastFreed: n => "${n} is freed!"
@@ -295,6 +297,7 @@ widget "black mage" {
       zOpen: "Star chart"
       n1112b: "The wind crystal's list takes you into any dungeon it says you can go in. After a trip on a road in another land, it did nothing."
       n115b: "The daily quest to watch the stars from the roof only comes up while the class still has shards of its star to find. Once its star is complete, the day brings another quest in its place."
+      n117a: "One button for the mage's spells and one for the druid's beasts, so the skill bar keeps its room. A fight starts with the one its boss is weak to (on a road, the mage's goes by the monster). The dots over the button bring out the rest, the boss's weak spot ringed thick as on the bar: tap one to pick it, and the druid's beast comes out. The mage's button brings them out too."
       n115a: "The mage has a quest of his own in the Journal: Master of mana. Beat all 15 bosses of the Old Lands and the Wildwood as the mage, claim it, and he learns Channel, the Druid master's meditation, for mana. A button on his skill bar sits him down anywhere, at home, on a road or in a dungeon, and his MP fills, empty to full in a minute. He gets up when it's full, when he walks, or from the button; a hit doesn't stand him up. Channeling, he casts nothing: only the companion's skill works."
       n113a: "The Status tab has a Damage page: what each of your hits does now, from your gear, spells, skills, companion, star and relic, and your best at the training dummy."
       n113b: "The cellar's training dummy is fought like a boss and costs nothing: no MP, Spirit, Stamina or arrows. The Druid's beasts stay out there and strike as in a fight, and the Knight steps in to swing. Your first hit starts a 15-second trial, every hit counts as it would on a boss, and the board over the dummy shows your damage a second. Each class keeps its best."
@@ -1104,6 +1107,7 @@ widget "black mage" {
   // is read. Keep news[0].v the same as meta's version.
   state seenNews = "" persist
   let news = [
+    {v: "11.7", date: str.d12dec, items: [str.n117a]},
     {v: "11.5", date: str.d12dec, items: [str.n115a, str.n115b]},
     {v: "11.3", date: str.d11dec, items: [str.n113a, str.n113b]},
     {v: "11.2", date: str.d11dec, items: [str.n112a, str.n112b, str.n112c, str.n112d, str.n1112a, str.n1112b]},
@@ -1357,6 +1361,11 @@ widget "black mage" {
   state elderCall = false
   // the element the mage casts
   state mEl = "fire" persist
+  // the druid's beast in the slot, his one beast button; the rest on the rail
+  state dPick = "" persist
+  // the rail of his elements, slid out over the bar (until: when it goes back), and a beast called from it or the slot
+  state rail = {at: -100, until: -100}
+  state bAsk = ""
   // which arrows he shoots: "plain", "fire", "ice", "bolt" or "holy"
   state ammo = "plain" persist
   // the quiver tapped, out there or at home
@@ -3178,10 +3187,25 @@ widget "black mage" {
   // his skills' buttons, along the bottom left: in a dungeon, and to practise with in the cellar
   // not under the map, the credits or the zodiac's ending
   let medBtn = chanAll && !mapOn && !rolling && !zEnding && (mode == "adventure" ? av.fainted != true : roomy && (canGo || mode == "dance" || mode == "meditate")) ? [{id: "med", c: hasChan ? #8ad8ff : #8af0e0, cost: 0}] : []
-  let trList = !(cTrain || kTrain || mode == "adventure") ? medBtn : (len(mKnown) > 1 ? (hudTall ? mKnown : [mSpell]).map(e => {id: "m-" + e, el: e, c: elCol[e], cost: fireBase + (e == "fire" ? 0 : 2)}) : []) + (isKnight ? kSkills.map(k => {id: k, c: k == "kn-bash" ? #8ab8ff : #ffe070, cost: get(kSkCost, k, 0)}) : isArcher ? skills.map(k => {id: k.id, c: k.c, cost: get(mpCost, k.id, 0)}) : isDruid ? freed.map(b => {id: b.id, el: b.el, c: elCol[b.el], cost: b.cost, ico: b.ico, nm: b.name}) + (hasHowl ? [{id: "howl", c: #ffe070, cost: mpCost.howl}] : []) : []) + (hasCure ? [{id: "cure", c: #a4f0c4, cost: mpCost.cure}] : []) + (hasShield ? [{id: "shield", c: #8ae0ff, cost: mpCost.shield}] : []) + (isSage ? [{id: "starfall", c: #f0fcff, cost: mpCost.starfall}] : []) + (hasCo ? [{id: "co", c: [#ff9ac0, #ffd060, #8af0e0][coK], cost: coCost}] : []) + medBtn
+  // the one element on his bar: the mage's spell in hand, the druid's beast to call; the rest on the rail
+  let slotEls = cls == "mage" ? (len(mKnown) > 1 ? mKnown : []) : isDruid ? freed.map(b => b.id) : []
+  let dBeast = isDruid && len(freed) > 0 ? freed.find(b => b.id == dPick) ?? freed[0] : null
+  let slotCur = cls == "mage" ? mSpell : dBeast != null ? dBeast.id : ""
+  let slotI = max(0, indexOf(slotEls, slotCur))
+  let slotCols = cls == "mage" ? slotEls.map(e => elCol[e]) : freed.map(b => elCol[b.el])
+  let slotOut = isDruid ? freed.map(b => any(pack, q => q.id == b.id) || cTrain && any(trPack, q => q.id == b.id)) : []
+  let slotWeak = cls == "mage" ? indexOf(slotEls, mWeak) : isDruid ? indexOf(freed.map(b => b.el), dWeak) : -1
+  let trList = !(cTrain || kTrain || mode == "adventure") ? medBtn : (len(mKnown) > 1 ? [mSpell].map(e => {id: "m-" + e, el: e, c: elCol[e], cost: fireBase + (e == "fire" ? 0 : 2), sl: true}) : []) + (isKnight ? kSkills.map(k => {id: k, c: k == "kn-bash" ? #8ab8ff : #ffe070, cost: get(kSkCost, k, 0)}) : isArcher ? skills.map(k => {id: k.id, c: k.c, cost: get(mpCost, k.id, 0)}) : isDruid ? (dBeast != null ? [dBeast] : []).map(b => {id: b.id, el: b.el, c: elCol[b.el], cost: b.cost, ico: b.ico, nm: b.name, sl: true}) + (hasHowl ? [{id: "howl", c: #ffe070, cost: mpCost.howl}] : []) : []) + (hasCure ? [{id: "cure", c: #a4f0c4, cost: mpCost.cure}] : []) + (hasShield ? [{id: "shield", c: #8ae0ff, cost: mpCost.shield}] : []) + (isSage ? [{id: "starfall", c: #f0fcff, cost: mpCost.starfall}] : []) + (hasCo ? [{id: "co", c: [#ff9ac0, #ffd060, #8af0e0][coK], cost: coCost}] : []) + medBtn
   let trX = mode == "adventure" && !hudTall ? fx + 104 : !(cTrain || kTrain || mode == "adventure") ? bedCX + sprH / 2 + 26 : fx + 18
   let trStep = min(31, (W - wall - 16 - trX) / max(len(trList) - 1, 1))
   let trY = mode != "adventure" ? sceneH - wall - 24 : hudTall ? sceneH - wall - 34 : 34
+  // the rail: over the bar (under it on a short tile, where the bar's at the top), from the slot, kept on the tile
+  let slotOn = len(slotEls) > 1 && len(trList) > 0 && trList[0].sl == true
+  let railN = len(slotEls)
+  let railR = min(13, trStep / 2 - 1)
+  let railX0 = max(16, min(trX, W - wall - 16 - (railN - 1) * trStep))
+  let railY = hudTall ? trY - 2 * railR - 12 : trY + 2 * railR + 12
+  let railOn = slotOn && T >= rail.at && T < rail.until
   let trT = T - trn.at
   // the beast called to the dummy: out, across, three blows, gone
   // the Knight and the dummy: how far he is from striking it
@@ -4891,6 +4915,77 @@ widget "black mage" {
     trUp = ""
     trPack = []
   }
+  // his beast's button and Howl, out there: from the slot, the rail or the button
+  when bAsk != "" {
+    let ask = bAsk
+    bAsk = ""
+    if isDruid && mode == "adventure" && !adv.fainted && (ask == "howl" || any(freed, b => b.id == ask)) {
+    let bi = indexOf(freed.map(b => b.id), ask)
+    if bi < 0 {
+      if adv.howl == true {
+        say = {at: T, text: str.howlOn, color: #c4ccf4}
+      } else if mpNow < mpCost.howl {
+        say = {at: T, text: needText, color: #ff8a7a}
+      } else {
+        mp = mpNow - mpCost.howl
+        adv = merge(adv, {howl: true, hwAt: T})
+        say = {at: T, text: str.howlGo, color: #ffe070}
+        haptic()
+      }
+    } else {
+      let b = freed[bi]
+      if any(pack, q => q.id == b.id) {
+        // out already: he sends it back, to save his Spirit
+        if b.id == "eagle" { egBack = {at: T, x: egP.x, y: egP.y} }
+        pack = pack.filter(q => q.id != b.id).map(q => merge(q, {slot: 0}))
+        say = {at: T, text: str.beastBack, color: #c4ccf4}
+      } else if mpNow < b.cost {
+        say = {at: T, text: needText, color: #ff8a7a}
+      } else {
+        mp = mpNow - b.cost
+        let kept = job == "elder" ? pack.drop(max(0, len(pack) - 1)) : []
+        if egI >= 0 && !any(kept, q => q.id == "eagle") { egBack = {at: T, x: egP.x, y: egP.y} }
+        let sxp = advPX + sprW / 2 + 16 * mpx
+        if b.id == "eagle" { egAt = T }
+        pack = kept.map(q => merge(q, {slot: 0})) + [{id: b.id, el: b.el, slot: len(kept), hitAt: -100, left: false, at: T, x0: sxp, y0: advPY + sprH, x1: sxp, y1: advPY + sprH}]
+        adv = merge(adv, {smAt: T})
+        castAt = T
+        say = {at: T, text: b.name, color: elCol[b.el]}
+        haptic()
+      }
+    }
+    }
+  }
+  // a fight begins with what its foe fears: the boss's weak spot in a dungeon, the hunt's monster's for the mage on a
+  // road (beasts have none against monsters). Not known yet: the one in hand, unless the boss shrugs that off
+  when mode == "adventure" && adv.on == true && adv.ap == null && len(slotEls) > 1 {
+    adv = merge(adv, {ap: true})
+    if cls == "mage" {
+      let want = isHunt ? get(mFoeWeak, adv.gk ?? "", "") : onRoad ? "" : mWeak
+      let res = onRoad ? "" : get(mResOf, dg.id, dg.mr ?? "")
+      if indexOf(mKnown, want) >= 0 {
+        mEl = want
+        say = {at: T + 0.6, text: str.autoWeak(mNameOf[want]), color: elCol[want]}
+      } else if res != "" && mSpell == res {
+        mEl = "fire"
+        say = {at: T + 0.6, text: str.autoRes(mNameOf.fire, mNameOf[res]), color: elCol.fire}
+      }
+    } else {
+      let wb = onRoad ? null : freed.find(b => b.el == dWeak)
+      let rb = onRoad || dRes == "" || dBeast.el != dRes ? null : freed.find(b => b.el != dRes)
+      if wb != null {
+        dPick = wb.id
+        say = {at: T + 0.6, text: str.autoWeak(wb.name), color: elCol[wb.el]}
+      } else if rb != null {
+        dPick = rb.id
+        say = {at: T + 0.6, text: str.autoRes(rb.name, dBeast.name), color: elCol[rb.el]}
+      }
+    }
+  }
+  // the clock starts over when the view is made again: a rail stamped by the old one would stay out
+  when D.T == null && rail.at > T + 1 {
+    rail = {at: -100, until: -100}
+  }
   // 15 s after its first hit: its damage a second; the class's best kept
   when dpsOn && T >= dps.at + 15 {
     let v = round(sum(dpsWin, h => h.d) / 15, 1)
@@ -6286,6 +6381,10 @@ widget "black mage" {
       let tapX = mode == "adventure" ? x + camX : x
       let tapY = mode == "adventure" ? y + camY : y
       let skHit = len(trList) > 0 && abs(y - trY) <= 16 && x >= trX - 16 && x < trX + trStep * (len(trList) - 0.5) ? trList[clamp(floor((x - trX) / trStep + 0.5), 0, len(trList) - 1)].id : ""
+      // the rail's elements; the slot's dots, which open it (the mage's slot too)
+      let rHit = railOn && abs(y - railY) <= railR && x >= railX0 - trStep / 2 && x < railX0 + trStep * (railN - 0.5) ? clamp(floor((x - railX0) / trStep + 0.5), 0, railN - 1) : -1
+      let hHit = slotOn && abs(x - trX) <= 16 && (hudTall ? y < trY - 13 && y >= trY - 28 : y > trY + 13 && y <= trY + 28) || slotOn && cls == "mage" && skHit == "m-" + mSpell
+      if railOn && rHit < 0 && !hHit { rail = {at: rail.at, until: T} }
       let onCrystal = x >= crystalX && x <= crystalX + crystalW && y >= crystalY && y <= crystalY + crystalH
       if mapOn && y < mapB {
         // the map: tap a place he knows to walk there; where he stands, tap
@@ -6374,12 +6473,27 @@ widget "black mage" {
         creditsT = -100
       } else if zEnding && !outThere {
         if zEndT > 2 { zEndT = -100 }
-      } else if any(mKnown, e => skHit == "m-" + e) {
-        // the element he casts from now on
-        let pick = mKnown.find(e => skHit == "m-" + e)
-        let nextEl = hudTall ? pick : mKnown[(indexOf(mKnown, pick) + 1) % len(mKnown)]
-        mEl = nextEl
-        say = {at: T, text: mNameOf[nextEl], color: elCol[nextEl]}
+      } else if rHit >= 0 {
+        // a pick from the rail: into the mage's hand; the druid's beast called, as its button did. Then it slides back
+        let e = slotEls[rHit]
+        rail = {at: rail.at, until: T}
+        if cls == "mage" {
+          mEl = e
+          say = {at: T, text: mNameOf[e], color: elCol[e]}
+          haptic()
+        } else {
+          dPick = e
+          if mode == "room" {
+            trAsk = e
+          } else if drMed {
+            say = {at: T, text: str.medOnlyCo, color: #c4ccf4}
+          } else {
+            bAsk = e
+          }
+        }
+      } else if hHit {
+        // the dots (or the mage's slot): the rail out, or back
+        rail = railOn ? {at: rail.at, until: T} : {at: T, until: T + 4}
         haptic()
       } else if skHit == "med" {
         // the master's meditation, where he stands: not with a beast out; again, he gets up
@@ -6418,41 +6532,8 @@ widget "black mage" {
         // a monster or the boss: no spell while he channels
         say = {at: T, text: str.chanOnlyCo, color: #c4ccf4}
       } else if isDruid && mode == "adventure" && !adv.fainted && (skHit == "howl" || any(freed, b => b.id == skHit)) {
-        // his beasts' buttons, then Howl
-        let bi = indexOf(freed.map(b => b.id), skHit)
-        if bi < 0 {
-          if adv.howl == true {
-            say = {at: T, text: str.howlOn, color: #c4ccf4}
-          } else if mpNow < mpCost.howl {
-            say = {at: T, text: needText, color: #ff8a7a}
-          } else {
-            mp = mpNow - mpCost.howl
-            adv = merge(adv, {howl: true, hwAt: T})
-            say = {at: T, text: str.howlGo, color: #ffe070}
-            haptic()
-          }
-        } else {
-          let b = freed[bi]
-          if any(pack, q => q.id == b.id) {
-            // out already: he sends it back, to save his Spirit
-            if b.id == "eagle" { egBack = {at: T, x: egP.x, y: egP.y} }
-            pack = pack.filter(q => q.id != b.id).map(q => merge(q, {slot: 0}))
-            say = {at: T, text: str.beastBack, color: #c4ccf4}
-          } else if mpNow < b.cost {
-            say = {at: T, text: needText, color: #ff8a7a}
-          } else {
-            mp = mpNow - b.cost
-            let kept = job == "elder" ? pack.drop(max(0, len(pack) - 1)) : []
-            if egI >= 0 && !any(kept, q => q.id == "eagle") { egBack = {at: T, x: egP.x, y: egP.y} }
-            let sxp = advPX + sprW / 2 + 16 * mpx
-            if b.id == "eagle" { egAt = T }
-            pack = kept.map(q => merge(q, {slot: 0})) + [{id: b.id, el: b.el, slot: len(kept), hitAt: -100, left: false, at: T, x0: sxp, y0: advPY + sprH, x1: sxp, y1: advPY + sprH}]
-            adv = merge(adv, {smAt: T})
-            castAt = T
-            say = {at: T, text: b.name, color: elCol[b.el]}
-            haptic()
-          }
-        }
+        // his beast's button (the slot), then Howl: in bAsk, with the rail's
+        bAsk = skHit
       } else if isArcher && x >= hqX - 6 && x <= hqX + hqW + 14 && y >= hqY - 6 && y <= hqY + hqH + 6 {
         // the quiver
         ammoNext = true
@@ -11689,7 +11770,18 @@ widget "black mage" {
         let spent = far && (k.id == "rain" && q_av.rain == true || k.id == "starfall" && q_av.sf == true)
         let kc = k.id == "med" ? (on6 || len(pack) == 0 && mpNow < maxMp ? k.c : #5a6078) : (drMed || mgSit && !any(mKnown, e => k.id == "m-" + e)) && k.id != "co" ? #5a6078 : on6 || mpNow >= k.cost && !spent && (!pet6 || pnReady) ? k.c : #5a6078
         circle(kx, q_trY, r6, fill: on6 ? mix(#0a0a24, k.c, 0.35) : alpha(#000020, 0.7), stroke: on6 ? #ffffff : kc, width: far && bossLive && k.el != null && k.el == bWeak ? 3 : 1.5)
-        if on6 { circle(kx, q_trY, r6 + 3 + sin(q_T * 6) * 1.5, stroke: alpha(#ffe070, 0.7), width: 1) }
+        // the mage's slot is always in hand: no ring for it; the druid's when its beast is out
+        if on6 && !(k.sl == true && cls == "mage") { circle(kx, q_trY, r6 + 3 + sin(q_T * 6) * 1.5, stroke: alpha(#ffe070, 0.7), width: 1) }
+        if k.sl == true && slotOn && !(q_T >= rail.at && q_T < rail.until + 0.12) {
+          // a dot for each of his elements, over it (under it on a short tile): the slot's white. A tap opens the rail;
+          // while it's out, they're under it
+          let dY = hudTall ? q_trY - r6 - 7 : q_trY + r6 + 7
+          let dW = (railN - 1) * 4.4
+          rect(kx - dW / 2 - 3.5, dY - 3.5, dW + 7, 7, radius: 3.5, fill: alpha(#000020, 0.55))
+          for j in range(railN) {
+            circle(kx - dW / 2 + j * 4.4, dY, j == slotI ? 1.6 : 1.1, fill: j == slotI ? #ffffff : alpha(slotCols[j], 0.85))
+          }
+        }
         if indexOf(mEls, k.el ?? "") >= 0 && k.ico == null {
           layer(mpNow >= k.cost ? 1 : 0.4) { clip(kx - 0.75 * r6, q_trY - 0.75 * r6, 26 * (1.5 * r6 / 26), 26 * (1.5 * r6 / 26)) { image(elSheet, (kx - 0.75 * r6) - ((4) * 28 + 1) * (1.5 * r6 / 26), (q_trY - 0.75 * r6) - ((indexOf(mEls, k.el)) * 28 + 1) * (1.5 * r6 / 26), 140 * (1.5 * r6 / 26), 224 * (1.5 * r6 / 26)) } }
         } else if k.ico != null {
@@ -11746,6 +11838,26 @@ widget "black mage" {
           path(range(10).map(n => [sx7 + sin(rad(n * 36)) * (n % 2 == 0 ? 6 : 2.6), sy7 - cos(rad(n * 36)) * (n % 2 == 0 ? 6 : 2.6)]), closed: true, fill: kc, stroke: #1a2460, width: 0.8)
         } else {
           path([[kx, q_trY - 8], [kx + 2.2, q_trY - 2.2], [kx + 8, q_trY], [kx + 2.2, q_trY + 2.2], [kx, q_trY + 8], [kx - 2.2, q_trY + 2.2], [kx - 8, q_trY], [kx - 2.2, q_trY - 2.2]], closed: true, fill: kc)
+        }
+      }
+      // the rail: his elements slide out of the slot, over the bar, and back in
+      let rlk = q_T < rail.until ? clamp((q_T - rail.at) / 0.14, 0, 1) : 1 - clamp((q_T - rail.until) / 0.12, 0, 1)
+      if slotOn && q_T >= rail.at && rlk > 0 {
+        let rlE = 1 - pow(1 - rlk, 3)
+        let rlY = lerp(q_trY, railY, rlE)
+        let rlX = lerp(trX, railX0, rlE)
+        rect(rlX - railR - 5, rlY - railR - 5, (railN - 1) * trStep * rlE + 2 * railR + 10, 2 * railR + 10, radius: railR + 5, fill: alpha(#0a0a24, 0.88 * rlE), stroke: alpha(#8a90b8, 0.6 * rlE), width: 1)
+        for j in range(railN) {
+          let jx = rlX + j * trStep * rlE
+          layer(rlE) {
+            circle(jx, rlY, railR, fill: j == slotI ? mix(#0a0a24, slotCols[j], 0.35) : alpha(#000020, 0.8), stroke: j == slotI ? #ffffff : slotCols[j], width: j == slotWeak && q_mode == "adventure" && bossLive ? 3 : 1.5)
+            if isDruid && slotOut[j] { circle(jx, rlY, railR + 3, stroke: alpha(#ffe070, 0.7), width: 1) }
+            if cls == "mage" {
+              clip(jx - 0.75 * railR, rlY - 0.75 * railR, 1.5 * railR, 1.5 * railR) { image(elSheet, (jx - 0.75 * railR) - ((4) * 28 + 1) * (1.5 * railR / 26), (rlY - 0.75 * railR) - ((indexOf(mEls, slotEls[j])) * 28 + 1) * (1.5 * railR / 26), 140 * (1.5 * railR / 26), 224 * (1.5 * railR / 26)) }
+            } else {
+              clip(jx - 0.86 * railR, rlY - 0.6 * railR, 1.72 * railR, 42 * (1.72 * railR / 60)) { image(icSheet, (jx - 0.86 * railR) - ((freed[j].ico) * 62 + 1) * (1.72 * railR / 60), (rlY - 0.6 * railR) - (1.72 * railR / 60), 682 * (1.72 * railR / 60), 44 * (1.72 * railR / 60)) }
+            }
+          }
         }
       }
       if debugMode {
