@@ -294,6 +294,7 @@ widget "black mage" {
       zCrownOff: "take off the Crown of Stars"
       zOpen: "Star chart"
       n1112b: "The wind crystal's list takes you into any dungeon it says you can go in. After a trip on a road in another land, it did nothing."
+      n115b: "The daily quest to watch the stars from the roof only comes up while the class still has shards of its star to find. Once its star is complete, the day brings another quest in its place."
       n115a: "The mage has a quest of his own in the Journal: Master of mana. Beat all 15 bosses of the Old Lands and the Wildwood as the mage, claim it, and he learns Channel, the Druid master's meditation, for mana. A button on his skill bar sits him down anywhere, at home, on a road or in a dungeon, and his MP fills, empty to full in a minute. He gets up when it's full, when he walks, or from the button; a hit doesn't stand him up. Channeling, he casts nothing: only the companion's skill works."
       n113a: "The Status tab has a Damage page: what each of your hits does now, from your gear, spells, skills, companion, star and relic, and your best at the training dummy."
       n113b: "The cellar's training dummy is fought like a boss and costs nothing: no MP, Spirit, Stamina or arrows. The Druid's beasts stay out there and strike as in a fight, and the Knight steps in to swing. Your first hit starts a 15-second trial, every hit counts as it would on a boss, and the board over the dummy shows your damage a second. Each class keeps its best."
@@ -1103,7 +1104,7 @@ widget "black mage" {
   // is read. Keep news[0].v the same as meta's version.
   state seenNews = "" persist
   let news = [
-    {v: "11.5", date: str.d12dec, items: [str.n115a]},
+    {v: "11.5", date: str.d12dec, items: [str.n115a, str.n115b]},
     {v: "11.3", date: str.d11dec, items: [str.n113a, str.n113b]},
     {v: "11.2", date: str.d11dec, items: [str.n112a, str.n112b, str.n112c, str.n112d, str.n1112a, str.n1112b]},
     {v: "11.1.1", date: str.d11dec, items: [str.n1111a, str.n1111b, str.n1111c]},
@@ -2030,9 +2031,12 @@ widget "black mage" {
     {k: "train", n: 10, t: str.dqTrain(10), g: 25, x: 10},
     {k: "stars", n: 1, t: str.dqStars, g: 35, x: 15}
   ]
+  // the stars quest only while his class's star has shards left to find: by his star as it stood when the day began,
+  // so the night that finds the last shard still finishes the quest
+  let starOpen = daily.d == dayKey && daily.zFull != null ? indexOf(daily.zFull, cls) < 0 : (cls == "mage" ? (indexOf(owned, "sage") >= 0 ? 3 : min(3, len(sageStars))) : min(3, get(zodiac, cls, 0))) < 3
   // three a day, the same all day: the pool shuffled by the date
   let dayN = dayKey == "" ? 0 : floor(parseTime(dayKey) / 86400)
-  let dailies = range(len(dqPool)).sortBy(i => hash(dayN, i + 300)).filter(i => dqPool[i].k != "event").take(3).map(i => merge(dqPool[i], {g: floor(dqPool[i].g * (1 + level * 0.1))}))
+  let dailies = range(len(dqPool)).sortBy(i => hash(dayN, i + 300)).filter(i => dqPool[i].k != "event" && (dqPool[i].k != "stars" || starOpen)).take(3).map(i => merge(dqPool[i], {g: floor(dqPool[i].g * (1 + level * 0.1))}))
   let dqOn = daily.d == dayKey
   let dqClaimed = daily.d == dayKey ? daily.c : []
   let dqHave = dailies.map(q => dqOn ? get(stats, q.k, 0) - get(daily.base ?? {}, q.k, 0) : 0)
@@ -5105,7 +5109,7 @@ widget "black mage" {
       visitor = {kind: vr < 0.4 ? "merchant" : vr < 0.7 ? "friend" : "bard", at: T, until: T + 50, offer: floor(random() * 3), done: false}
     }
     if now != null && daily.d != today {
-      daily = {d: today, base: stats, c: []}
+      daily = {d: today, base: stats, c: [], zFull: range(len(zCls)).filter(i => zCounts[i] >= 3).map(i => zCls[i])}
     }
     if now != null && lastDay != today {
       if lastDay != "" { xp = xp + 10 }
