@@ -1,5 +1,5 @@
 widget "black mage" {
-  meta { owl: 28; description: "A pixel-art role-playing game (RPG) for your home screen: a mage, archer, druid or knight walks three lands, raids dungeons and fights bosses. Home reacts to your weather, music, mail and calendar."; version: "11.3"; license: "MIT"; category: "games" }
+  meta { owl: 28; description: "A pixel-art role-playing game (RPG) for your home screen: a mage, archer, druid or knight walks three lands, raids dungeons and fights bosses. Home reacts to your weather, music, mail and calendar."; version: "11.5"; license: "MIT"; category: "games" }
   requires { pacman: [] }
   // Text a person reads. The phone uses this English set.
   strings {
@@ -294,6 +294,7 @@ widget "black mage" {
       zCrownOff: "take off the Crown of Stars"
       zOpen: "Star chart"
       n1112b: "The wind crystal's list takes you into any dungeon it says you can go in. After a trip on a road in another land, it did nothing."
+      n115a: "The mage has a quest of his own in the Journal: Master of mana. Beat all 15 bosses of the Old Lands and the Wildwood as the mage, claim it, and he learns Channel, the Druid master's meditation, for mana. A button on his skill bar sits him down anywhere, at home, on a road or in a dungeon, and his MP fills, empty to full in a minute. He gets up when it's full, when he walks, or from the button; a hit doesn't stand him up. Channeling, he casts nothing: only the companion's skill works."
       n113a: "The Status tab has a Damage page: what each of your hits does now, from your gear, spells, skills, companion, star and relic, and your best at the training dummy."
       n113b: "The cellar's training dummy is fought like a boss and costs nothing: no MP, Spirit, Stamina or arrows. The Druid's beasts stay out there and strike as in a fight, and the Knight steps in to swing. Your first hit starts a 15-second trial, every hit counts as it would on a boss, and the board over the dummy shows your damage a second. Each class keeps its best."
       n112a: "A cleared dungeon no longer sends you home. Once its chest is open, the map opens with you standing at the dungeon: go on to another place, or walk home. Go home, a dungeon left alone after its boss, and fainting still take you home."
@@ -393,6 +394,8 @@ widget "black mage" {
       recSage: "Star shards"
       dSage: "Final blow"
       dSageD: "Finish a boss with Starfall"
+      dChan: "Master of mana"
+      dChanD: "Beat all 15 bosses of the Old Lands and the Wildwood as the mage"
       blackMage: "Black Mage"
       robeOwn: "Job's own robe"
       robeCrimson: "Crimson"
@@ -460,6 +463,12 @@ widget "black mage" {
       zzz: "zzz… not now"
       notNow: "Not now, I'm busy"
       mpFull: "MP is full"
+      chanName: "Channel"
+      chanStart: "He channels his mana…"
+      chanOnlyCo: "Channeling: only the companion's skill"
+      chanGot: "Channel learned! It's on his skill bar"
+      dpsChanD: "sit anywhere: MP empty to full"
+      rewardSk: s => "learn ${s}"
       teaBlessed: "Tea! MP full, blessed"
       teaBlessedK: "Tea! Stamina full, blessed"
       teaBlessedD: "Tea! Spirit full, blessed"
@@ -994,6 +1003,7 @@ widget "black mage" {
       d9dec: "9 Dec 2026"
       d10dec: "10 Dec 2026"
       d11dec: "11 Dec 2026"
+      d12dec: "12 Dec 2026"
       n70a: "The Eclipse waits past the Crystal Throne for a Sage of LV 20. It shuts its eye and turns your spells; strike while it's open. Beat it for the last trophy of the mage."
       n70b: "Then the mage is reborn as an Archer, in a grove of his own: grow trees, cut their wood at the fletching bench for arrows. Arrows, not MP, are what he fights with; MP is for his skills: Aim, Volley, Snare."
       n70c: "Every boss now has a weakness and a resistance. Element stones drop from bosses and the cellar's chest; set one on the shrine with wood for fire, ice, thunder or holy arrows. Tap the quiver to switch."
@@ -1093,6 +1103,7 @@ widget "black mage" {
   // is read. Keep news[0].v the same as meta's version.
   state seenNews = "" persist
   let news = [
+    {v: "11.5", date: str.d12dec, items: [str.n115a]},
     {v: "11.3", date: str.d11dec, items: [str.n113a, str.n113b]},
     {v: "11.2", date: str.d11dec, items: [str.n112a, str.n112b, str.n112c, str.n112d, str.n1112a, str.n1112b]},
     {v: "11.1.1", date: str.d11dec, items: [str.n1111a, str.n1111b, str.n1111c]},
@@ -2026,6 +2037,12 @@ widget "black mage" {
   let dqClaimed = daily.d == dayKey ? daily.c : []
   let dqHave = dailies.map(q => dqOn ? get(stats, q.k, 0) - get(daily.base ?? {}, q.k, 0) : 0)
   let dqReady = count(range(len(dailies)), i => dqHave[i] >= dailies[i].n && indexOf(dqClaimed, dailies[i].k) < 0)
+  // Master of mana, the mage's quest: every boss of the Old Lands and the Wildwood beaten as the mage (the fifteen
+  // whose clears are the Druid's Nirvana points). Claimed, it teaches Channel: he sits anywhere and his MP fills,
+  // empty to full in a minute, as the Druid master's Spirit does
+  let chanIds = ["ruins", "caves", "keep", "shrine", "tower", "rift", "throne", "hollow", "briar", "hive", "fen", "glade", "eyrie", "root", "heart"]
+  let chanHave = count(chanIds, id => indexOf(trophies, id) >= 0 || indexOf(get(ftro, "mage", []), id) >= 0)
+  let hasChan = cls == "mage" && indexOf(deeds, "chan") >= 0
   let deedList = [
     {id: "hunt", t: str.dHunt, d: str.dHuntD(250), v: wins, n: 250, g: 150, x: 50},
     {id: "hunt2", t: str.dHunt, d: str.dHuntD(1000), v: wins, n: 1000, g: 600, x: 150},
@@ -2043,6 +2060,7 @@ widget "black mage" {
     {id: "trophy", who: "mage", t: str.dTrophy, d: str.dTrophyD, v: len(trophies), n: 8, g: 1000, x: 200},
     {id: "chaos", t: str.dChaos, d: str.dChaosD, v: get(stats, "chaos", 0), n: 1, g: 2000, x: 400},
     {id: "sage", who: "mage", t: str.dSage, d: str.dSageD, v: get(stats, "starKill", 0), n: 1, g: 1500, x: 300},
+    {id: "chan", who: "mage", t: str.dChan, d: str.dChanD, v: chanHave, n: 15, g: 0, x: 0, sk: str.chanName},
     {id: "fletch", who: "archer", t: str.dFletch, d: str.dFletchD(200), v: get(stats, "fletch", 0), n: 200, g: 300, x: 80},
     {id: "weak", who: "archer", t: str.dWeak, d: str.dWeakD(50), v: get(stats, "weak", 0), n: 50, g: 400, x: 100},
     {id: "wood", who: "archer", t: str.dWood, d: str.dWoodD(30), v: get(stats, "wood", 0), n: 30, g: 300, x: 80},
@@ -2855,7 +2873,7 @@ widget "black mage" {
   let rwK = clamp((T - rw.at) / max(rwD / (rw.v ?? 70), 0.01), 0, 1)
   let roomPX = D.room != null ? x0 + spanX * 0.45 : lerp(rw.fx, rw.tx, rwK)
   let roomPY = D.room != null ? y0 + spanY * 0.5 : lerp(rw.fy, rw.ty, rwK)
-  let mode = D.mode ?? (advPhase != "" ? advPhase : triumph ? "triumph" : inRoom ? "room" : inGo ? "go" : cls == "druid" && medAt > 0 || cls == "knight" && workAt > 0 ? "meditate" : firstMin && cls != "knight" ? "fire" : live ? "live" : victory ? "victory" : music || bardHere ? "dance" : night ? "sleep" : charging ? "meditate" : "free")
+  let mode = D.mode ?? (advPhase != "" ? advPhase : triumph ? "triumph" : inRoom ? "room" : inGo ? "go" : cls == "druid" && medAt > 0 || hasChan && medAt > 0 || cls == "knight" && workAt > 0 ? "meditate" : firstMin && cls != "knight" ? "fire" : live ? "live" : victory ? "victory" : music || bardHere ? "dance" : night ? "sleep" : charging ? "meditate" : "free")
   // the Archer's quiver, what he shoots next: a tap switches it. At home it's
   // where "go home" is out there, and out there it's by his Ethers
   let hqW = 44
@@ -2894,6 +2912,10 @@ widget "black mage" {
   let nvAll = isDruid && len(nirvIds.filter(id => indexOf(nPoints, id) < 0)) == 0
   // sitting out there (a dungeon or a road), from his skill bar
   let drMed = nvAll && mode == "adventure" && av.med == true && av.fainted != true
+  // the mage's Channel out there (a dungeon or a road); sitting to it anywhere; either master's sitting
+  let mgMed = hasChan && mode == "adventure" && av.med == true && av.fainted != true
+  let mgSit = mgMed || hasChan && medAt > 0 && mode == "meditate"
+  let chanAll = nvAll || hasChan
   let swg = merge({at: -100, left: false, ux: 1, uy: 0}, (swing.at ?? -100) > T + 8 ? {at: -100} : swing)
   let isKnight = cls == "knight"
   let relics = {
@@ -3011,7 +3033,7 @@ widget "black mage" {
   // a minute, so with both, full Nirvana takes 10 minutes
   let medSecs = indexOf(owned, "beads") >= 0 ? 135 : 300
   let medNeed = medInc ? 60 : medSecs
-  let medK = nvAll ? mpNow / max(1, maxMp) : medAt > 0 ? clamp((nowS - medAt) / medNeed, 0, 1) : 0
+  let medK = chanAll ? mpNow / max(1, maxMp) : medAt > 0 ? clamp((nowS - medAt) / medNeed, 0, 1) : 0
   // D can stand in for the monster, the Fire and the line, to preview them
   // a previewed monster or Fire can be placed on the floor by fraction: u across, v down
   let fv = D.foe.u != null ? merge(D.foe, {x: x0 + D.foe.u * spanX, y: y0 + D.foe.v * spanY}) : D.foe ?? foe
@@ -3151,7 +3173,7 @@ widget "black mage" {
   let kTrain = isKnight && mode == "room" && roomId == "cellar"
   // his skills' buttons, along the bottom left: in a dungeon, and to practise with in the cellar
   // not under the map, the credits or the zodiac's ending
-  let medBtn = nvAll && !mapOn && !rolling && !zEnding && (mode == "adventure" ? av.fainted != true : roomy && (canGo || mode == "dance" || mode == "meditate")) ? [{id: "med", c: #8af0e0, cost: 0}] : []
+  let medBtn = chanAll && !mapOn && !rolling && !zEnding && (mode == "adventure" ? av.fainted != true : roomy && (canGo || mode == "dance" || mode == "meditate")) ? [{id: "med", c: hasChan ? #8ad8ff : #8af0e0, cost: 0}] : []
   let trList = !(cTrain || kTrain || mode == "adventure") ? medBtn : (len(mKnown) > 1 ? (hudTall ? mKnown : [mSpell]).map(e => {id: "m-" + e, el: e, c: elCol[e], cost: fireBase + (e == "fire" ? 0 : 2)}) : []) + (isKnight ? kSkills.map(k => {id: k, c: k == "kn-bash" ? #8ab8ff : #ffe070, cost: get(kSkCost, k, 0)}) : isArcher ? skills.map(k => {id: k.id, c: k.c, cost: get(mpCost, k.id, 0)}) : isDruid ? freed.map(b => {id: b.id, el: b.el, c: elCol[b.el], cost: b.cost, ico: b.ico, nm: b.name}) + (hasHowl ? [{id: "howl", c: #ffe070, cost: mpCost.howl}] : []) : []) + (hasCure ? [{id: "cure", c: #a4f0c4, cost: mpCost.cure}] : []) + (hasShield ? [{id: "shield", c: #8ae0ff, cost: mpCost.shield}] : []) + (isSage ? [{id: "starfall", c: #f0fcff, cost: mpCost.starfall}] : []) + (hasCo ? [{id: "co", c: [#ff9ac0, #ffd060, #8af0e0][coK], cost: coCost}] : []) + medBtn
   let trX = mode == "adventure" && !hudTall ? fx + 104 : !(cTrain || kTrain || mode == "adventure") ? bedCX + sprH / 2 + 26 : fx + 18
   let trStep = min(31, (W - wall - 16 - trX) / max(len(trList) - 1, 1))
@@ -4502,35 +4524,35 @@ widget "black mage" {
       say = {at: T, text: str.medUp(nirvana), color: #c8d4ff}
     }
     // mastered: empty to full in a minute; at home by the clock, so it fills off screen too
-    if nvAll && medAt > 0 && nowS > medAt {
+    if chanAll && medAt > 0 && nowS > medAt {
       mp = min(maxMp, mpNow + (nowS - medAt) * maxMp / 60)
       medAt = nowS
     }
-    if drMed { mp = min(maxMp, mpNow + maxMp / 60) }
+    if drMed || mgMed { mp = min(maxMp, mpNow + maxMp / 60) }
   }
   // mastered, Nirvana stays at 5
   when nvAll && nirvana < 5 { nirvana = 5 }
   // full, he gets up; out there, he gets up to walk
-  when nvAll && medAt > 0 && mpNow >= maxMp {
+  when chanAll && medAt > 0 && mpNow >= maxMp {
     medAt = 0
     medInc = false
-    say = {at: T, text: str.spFull, color: #8af0e0}
+    say = {at: T, text: hasChan ? str.mpFull : str.spFull, color: hasChan ? #8ad8ff : #8af0e0}
   }
-  when drMed && mpNow >= maxMp {
+  when (drMed || mgMed) && mpNow >= maxMp {
     adv = merge(adv, {med: false})
-    say = {at: T, text: str.spFull, color: #8af0e0}
+    say = {at: T, text: hasChan ? str.mpFull : str.spFull, color: hasChan ? #8ad8ff : #8af0e0}
   }
-  when drMed && advWalk { adv = merge(adv, {med: false}) }
+  when (drMed || mgMed) && advWalk { adv = merge(adv, {med: false}) }
   // he reaches the stone and sits
-  when isDruid && mode == "go" && go.med == true && gPhase >= 1 {
+  when (isDruid || hasChan) && mode == "go" && go.med == true && gPhase >= 1 {
     go = {at: -100, fx: 0, fy: 0, tx: 0, ty: 0, hold: 0}
     medAt = nowS
-    medInc = incense > 0 && !nvAll
-    if incense > 0 && !nvAll { incense = incense - 1 }
-    say = {at: T, text: str.medStart, color: #c8d4ff}
+    medInc = incense > 0 && !chanAll
+    if incense > 0 && !chanAll { incense = incense - 1 }
+    say = {at: T, text: hasChan ? str.chanStart : str.medStart, color: #c8d4ff}
   }
   // sent off or poked, he loses the level he was on
-  when isDruid && medAt > 0 && (inGo && go.med != true || advPhase != "" || inRoom) {
+  when (isDruid || hasChan) && medAt > 0 && (inGo && go.med != true || advPhase != "" || inRoom) {
     medAt = 0
     medInc = false
     say = {at: T + 0.2, text: str.medBroken, color: #c4ccf4}
@@ -5162,7 +5184,7 @@ widget "black mage" {
   let fc = T % 2.6
   let dstep = floor(T * 2.4) % 2
   let backfire = hash(slot, 14) < 0.45
-  let sitting = !casting && !walking && (mode == "meditate" || drMed || (mode == "sleep" && !lying) || doing == "read" || doing == "fish" || doing == "nap" || doing == "coffee")
+  let sitting = !casting && !walking && (mode == "meditate" || drMed || mgMed || (mode == "sleep" && !lying) || doing == "read" || doing == "fish" || doing == "nap" || doing == "coffee")
   let kS = isKnight && T >= swg.at && T - swg.at < 0.45 ? (T - swg.at) / 0.45 : -1
   let kAll = swg.all == true
   let kSide = abs(swg.ux) >= 0.5
@@ -5172,7 +5194,7 @@ widget "black mage" {
   let kSpin = kS >= 0 && kAll ? floor(kS * 8) % 2 == 1 : false
   let poseKey = kS >= 0 ? (kSide ? (kS < 0.25 ? "sideB" : "sideA") : kS < 0.3 ? "cast" : "front") : casting || doing == "warm" ? "cast" : face != "" ? (faceS ? (step == 0 ? "sideA" : "sideB") : "front") : mode == "room" && rAct.k == "craft" && T >= rAct.at && T - rAct.at < 3 ? (floor(T * 3) % 2 == 0 ? "sideB" : "sideA") : mode == "room" && rAct.k == "look" && T >= rAct.at && T - rAct.at < 4 ? "sideA" : sitting ? "sit" : mode == "fire" ? (fc < 1.2 ? "cast" : "front") : mode == "triumph" ? (triT < 2.8 ? "cast" : floor(triT / 0.4) % 2 == 0 ? "front" : "waveB") : mode == "live" || mode == "victory" ? "cast" : mode == "dance" ? (dstep == 0 ? "front" : "waveB") : doing == "battle" ? (at > 0.6 && at < 1.8 ? "cast" : "front") : doing == "spell" ? (at > 0.4 && at < 2.0 ? "cast" : "front") : doing == "stretch" ? (at > 0.3 && at < 4.5 && floor(at * 1.2) % 2 == 0 ? "cast" : "front") : doing == "wave" ? (at > 0.4 && at < 3.2 ? (floor(T * 4) % 2 == 0 ? "waveA" : "waveB") : "front") : doing == "look" || doing == "brew" ? (doing == "brew" && floor(T * 3) % 2 == 0 ? "sideB" : "sideA") : "front"
   let flip = atkT >= 0 ? face == "L" || isArcher && atkV != "" && atkL : kS >= 0 ? (kAll ? kSpin : swg.left) : isKnight && (mode == "room" || mode == "adventure" || mode == "go" || walking) ? kFaceL : fDir != "" ? face == "L" : walking ? walkDX < 0 : mode == "room" ? T - sv.at < 2 && sv.at <= T && sv.tx < mageX + sprW / 2 : mode == "adventure" ? T - sv.at < 2 && sv.at <= T && sv.tx < mageX + sprW / 2 : doing == "look" ? floor(at / 1.8) % 2 == 1 : doing == "brew" ? false : mode == "dance" ? dstep == 1 : mode == "triumph" ? triT >= 2.8 && floor(triT / 0.8) % 2 == 1 : false
-  let shut = blink || petting || sitting && (mode == "meditate" || drMed || mode == "sleep" || doing == "nap") || lying
+  let shut = blink || petting || sitting && (mode == "meditate" || drMed || mgMed || mode == "sleep" || doing == "nap") || lying
   let singed = doing == "spell" && backfire && at > 2.0
   let hop = walking ? step * mpx : mode == "dance" ? abs(sin(T * 2.4 * 3.1416)) * 3 * mpx : mode == "triumph" ? (triT < 2.8 * triN ? abs(sin(triT * 3.1416 * 1.6)) * 4 * mpx : abs(sin(triT * 3.1416 * 2.5)) * 8 * mpx) : mode == "victory" ? (T % 1.2 < 0.5 ? sin((T % 1.2) / 0.5 * 3.1416) * 12 : 0) : mode == "meditate" ? (2 + (0.5 + 0.5 * sin(T * 1.5)) * 3) * mpx : doing == "battle" && at > 2.6 && at < 3.2 ? sin((at - 2.6) / 0.6 * 3.1416) * 8 : petting ? abs(sin((T - petAt) * 6)) * 2 * mpx : 0
   let pop = doing == "sneeze" && at > 1.6 && at < 2.4 ? sin((at - 1.6) / 0.8 * 3.1416) * 10 * mpx : 0
@@ -6365,10 +6387,10 @@ widget "black mage" {
           } else if len(pack) > 0 {
             say = {at: T, text: str.medNoBeast, color: #ff8a7a}
           } else if mpNow >= maxMp {
-            say = {at: T, text: str.spFull, color: #8af0e0}
+            say = {at: T, text: hasChan ? str.mpFull : str.spFull, color: hasChan ? #8ad8ff : #8af0e0}
           } else {
             adv = merge(adv, {med: true, medT: T, mx0: advPX, my0: advPY, mtx: advPX, mty: advPY, mat: T - 1})
-            say = {at: T, text: str.medStart, color: #c8d4ff}
+            say = {at: T, text: hasChan ? str.chanStart : str.medStart, color: #c8d4ff}
             haptic()
           }
         } else if medAt > 0 {
@@ -6376,7 +6398,7 @@ widget "black mage" {
           medInc = false
           say = {at: T, text: str.medRise, color: #c4ccf4}
         } else if mpNow >= maxMp {
-          say = {at: T, text: str.spFull, color: #8af0e0}
+          say = {at: T, text: hasChan ? str.mpFull : str.spFull, color: hasChan ? #8ad8ff : #8af0e0}
         } else {
           // at home the room seats him on the circle, in its middle: he walks there, as from a tap on it
           go = {at: T, fx: mageX, fy: mageY, tx: midX, ty: midY, hold: 60, med: true}
@@ -6385,6 +6407,12 @@ widget "black mage" {
       } else if drMed && (skHit == "howl" || any(freed, b => b.id == skHit)) {
         // sitting, only the companion's skill
         say = {at: T, text: str.medOnlyCo, color: #c4ccf4}
+      } else if mgSit && skHit != "" && skHit != "co" {
+        // channeling: no Cure, Shield or Starfall either
+        say = {at: T, text: str.chanOnlyCo, color: #c4ccf4}
+      } else if mgSit && skHit == "" && (foeTap && tapX >= foePX - 12 && tapX <= foePX + foeW + 12 && tapY >= foePY - 12 && tapY <= foePY + foeH + 12 || mode == "adventure" && bossLive && pow(tapX - bossCX, 2) + pow(tapY - bossCY, 2) <= pow(bossR * bSwell + 12, 2)) {
+        // a monster or the boss: no spell while he channels
+        say = {at: T, text: str.chanOnlyCo, color: #c4ccf4}
       } else if isDruid && mode == "adventure" && !adv.fainted && (skHit == "howl" || any(freed, b => b.id == skHit)) {
         // his beasts' buttons, then Howl
         let bi = indexOf(freed.map(b => b.id), skHit)
@@ -11046,7 +11074,7 @@ widget "black mage" {
         }
       }
 
-      if drMed {
+      if drMed || mgMed {
         let mcx = mx + q_sprW / 2
         let mcy = my + q_sprH * 0.5
         for k in range(10) {
@@ -11055,14 +11083,14 @@ widget "black mage" {
           let dist = (1 - mq) * 34 * q_mpx * 0.6
           rect(floor(hx + sin(ang) * dist), floor(hy + 4 * q_mpx - cos(ang) * dist * 0.7), 2, 2, fill: alpha(#8ad8ff, mq))
         }
-        circle(mcx, mcy, q_sprH * (0.7 + 0.04 * sin(q_T * 1.5)), stroke: alpha(#8af0e0, 0.25), width: 2)
+        circle(mcx, mcy, q_sprH * (0.7 + 0.04 * sin(q_T * 1.5)), stroke: alpha(mgMed ? #6aa8ff : #8af0e0, mgMed ? 0.35 : 0.25), width: 2)
         for k in range(24) {
           if k / 24 < medK {
             let ma = rad(k * 15 - 90)
-            circle(mcx + cos(ma) * q_sprH * 0.7, mcy + sin(ma) * q_sprH * 0.7, 2, fill: #c8fff4)
+            circle(mcx + cos(ma) * q_sprH * 0.7, mcy + sin(ma) * q_sprH * 0.7, 2, fill: mgMed ? #c8e4ff : #c8fff4)
           }
         }
-        for k in range(5) { circle(mx + q_sprW / 2 + (k - 2) * 9, my - 10, 3, fill: #ffe070) }
+        if drMed { for k in range(5) { circle(mx + q_sprW / 2 + (k - 2) * 9, my - 10, 3, fill: #ffe070) } }
       }
       }
       if mapOn {
@@ -11653,9 +11681,9 @@ widget "black mage" {
         let pet6 = k.id == "co" || k.id == "kn-pounce"
         let far = q_mode == "adventure"
         // it's on, or it's spent for this trip
-        let on6 = k.id == "med" ? drMed || medAt > 0 && q_mode == "meditate" : k.id == "m-" + mSpell ? true : far ? (k.id == "aim" && q_av.aim == true || k.id == "shield" && q_av.shield == true || k.id == "howl" && q_av.howl == true || any(pack, q => q.id == k.id)) : trUp == k.id
+        let on6 = k.id == "med" ? drMed || mgMed || medAt > 0 && q_mode == "meditate" : k.id == "m-" + mSpell ? true : far ? (k.id == "aim" && q_av.aim == true || k.id == "shield" && q_av.shield == true || k.id == "howl" && q_av.howl == true || any(pack, q => q.id == k.id)) : trUp == k.id
         let spent = far && (k.id == "rain" && q_av.rain == true || k.id == "starfall" && q_av.sf == true)
-        let kc = k.id == "med" ? (on6 || len(pack) == 0 && mpNow < maxMp ? k.c : #5a6078) : drMed && k.id != "co" ? #5a6078 : on6 || mpNow >= k.cost && !spent && (!pet6 || pnReady) ? k.c : #5a6078
+        let kc = k.id == "med" ? (on6 || len(pack) == 0 && mpNow < maxMp ? k.c : #5a6078) : (drMed || mgSit && !any(mKnown, e => k.id == "m-" + e)) && k.id != "co" ? #5a6078 : on6 || mpNow >= k.cost && !spent && (!pet6 || pnReady) ? k.c : #5a6078
         circle(kx, q_trY, r6, fill: on6 ? mix(#0a0a24, k.c, 0.35) : alpha(#000020, 0.7), stroke: on6 ? #ffffff : kc, width: far && bossLive && k.el != null && k.el == bWeak ? 3 : 1.5)
         if on6 { circle(kx, q_trY, r6 + 3 + sin(q_T * 6) * 1.5, stroke: alpha(#ffe070, 0.7), width: 1) }
         if indexOf(mEls, k.el ?? "") >= 0 && k.ico == null {
@@ -11667,11 +11695,16 @@ widget "black mage" {
           circle(kx, q_trY - 1.5, 2.2, fill: kc)
           path([[kx - 3.5, q_trY + 4], [kx, q_trY], [kx + 3.5, q_trY + 4]], closed: true, fill: kc)
           rect(kx - 6.5, q_trY + 3.6, 13, 2.2, radius: 1, fill: kc)
-          for j5 in range(5) {
-            let a5 = rad(-160 + j5 * 35)
-            circle(kx + cos(a5) * 8, q_trY + 1 + sin(a5) * 8, 1.1, fill: kc)
+          if hasChan {
+            // Channel: a drop of mana over him
+            path([[kx, q_trY - 12.5], [kx + 2.8, q_trY - 8], [kx + 1.8, q_trY - 6], [kx, q_trY - 5.4], [kx - 1.8, q_trY - 6], [kx - 2.8, q_trY - 8]], closed: true, fill: kc)
+          } else {
+            for j5 in range(5) {
+              let a5 = rad(-160 + j5 * 35)
+              circle(kx + cos(a5) * 8, q_trY + 1 + sin(a5) * 8, 1.1, fill: kc)
+            }
           }
-          if on6 { rect(kx - 9, q_trY + r6 + 2, 18 * clamp(mpNow / max(1, maxMp), 0, 1), 2, fill: #8af0e0) }
+          if on6 { rect(kx - 9, q_trY + r6 + 2, 18 * clamp(mpNow / max(1, maxMp), 0, 1), 2, fill: hasChan ? #8ad8ff : #8af0e0) }
         } else if k.id == "co" {
           layer(pnReady ? 1 : 0.4) { clip(kx - 0.86 * r6, q_trY - 0.6 * r6, 60 * (1.72 * r6 / 60), 42 * (1.72 * r6 / 60)) { image(icSheet, (kx - 0.86 * r6) - ((8 + coK) * 62 + 1) * (1.72 * r6 / 60), (q_trY - 0.6 * r6) - (1.72 * r6 / 60), 682 * (1.72 * r6 / 60), 44 * (1.72 * r6 / 60)) } }
           if !pnReady { rect(kx - 9, q_trY + r6 + 2, 18 * clamp((q_T - pnCd) / 10, 0, 1), 2, fill: #ffd23a) }
@@ -12276,7 +12309,7 @@ widget "black mage" {
           radius: 6
           let crow = [str.dpsCrit, "${round(critP * 100)}%", join([str.dpsCritD] + (isArcher && indexOf(owned, "hawkeye") >= 0 ? [str.dpsHawk] : []) + (isArcher && zN >= 2 ? [str.dpsStarCrit] : []), " · ")]
           let relicRow = rlOn == "ashthrone" || rlOn == "fen" || isDruid && rlOn == "hive" ? [[capitalize(relics[rlOn].n), "", relics[rlOn].d]] : []
-          let rows = (cls == "mage" ? [[mNameOf[mSpell], "${fireDmg}", hasFiraga ? str.dpsCastT(str.dpsFiraga, fireCost) : isSage ? str.dpsCastT(str.dpsSagePow, fireCost) : hasFira ? str.dpsCastT(str.dpsFira, fireCost) : str.dpsCast(fireCost)], [str.dpsWeak, "×1.5", str.dpsWeakM], crow] + (isSage ? [[str.dpsEcho, "20%", str.dpsEchoD]] : []) + [[str.dpsPerfDodge, "×2", str.dpsPerfM]] + (isSage ? [[str.dpsStarfall, "${fireDmg * 3}", str.dpsOnceM]] : []) + (hasCo ? [[str.coNames[coK], "${fireDmg * 2}", str.dpsEveryMp(coCost)]] : [])
+          let rows = (cls == "mage" ? [[mNameOf[mSpell], "${fireDmg}", hasFiraga ? str.dpsCastT(str.dpsFiraga, fireCost) : isSage ? str.dpsCastT(str.dpsSagePow, fireCost) : hasFira ? str.dpsCastT(str.dpsFira, fireCost) : str.dpsCast(fireCost)], [str.dpsWeak, "×1.5", str.dpsWeakM], crow] + (isSage ? [[str.dpsEcho, "20%", str.dpsEchoD]] : []) + [[str.dpsPerfDodge, "×2", str.dpsPerfM]] + (isSage ? [[str.dpsStarfall, "${fireDmg * 3}", str.dpsOnceM]] : []) + (hasCo ? [[str.coNames[coK], "${fireDmg * 2}", str.dpsEveryMp(coCost)]] : []) + (hasChan ? [[str.chanName, "60 s", str.dpsChanD]] : [])
             : isArcher ? [[indexOf(owned, "elven") >= 0 ? str.itemElven : indexOf(owned, "yew") >= 0 ? str.itemYew : str.dpsBow, "${arrowDmg}", job == "warden" ? str.dpsArrowW : str.dpsArrow], [str.dpsWeak, "×2.5", str.dpsWeakA], crow] + (indexOf(owned, "aim") >= 0 ? [[str.dpsFocus, "×3", str.dpsFocusD]] : []) + [[str.dpsPerfDodge, "×3", str.dpsPerfA]] + (indexOf(owned, "volley") >= 0 ? [[str.dpsVolley, "${arrowDmg * 3}", str.dpsVolleyD]] : []) + (job == "warden" ? [[str.dpsRain, "${arrowDmg * 5}", str.dpsRainD]] : []) + (hasCo ? [[str.coNames[coK], "${arrowDmg * 3}", str.dpsEveryMp(coCost)]] : [])
             : isKnight ? [[str.kShop[max(0, indexOf(["kn-iron", "kn-steel", "kn-mythril", "kn-fire", "kn-ice", "kn-bolt", "kn-holy"], ksword))], "${kDmg}", kdur.sword <= 0 ? str.dpsBroken : str.dpsSwing]] + (kEl != "" ? [[str.dpsWeak, "×2", str.dpsWeakK(lower(elName[kEl]))]] : []) + [crow, [str.dpsPerfParry, "${kDmg * 2}", str.dpsPerfK]] + (indexOf(kSkills, "kn-whirl") >= 0 ? [[str.kShop[12], "${kDmg * 2}", str.dpsWhirlD]] : []) + (indexOf(kSkills, "kn-pounce") >= 0 ? [[str.kShop[16], "${kDmg * 2}", str.dpsEverySt(6)]] : []) + (indexOf(kSkills, "kn-bash") >= 0 ? [[str.kShop[11], "0", str.dpsBashD]] : [])
             : [[str.dpsBlow, "${round(beastDmg, 1)}", join([str.dpsBase, str.dpsLv(level, round(level * 0.04, 2))] + (nirvana > 0 ? [str.dpsNirv(nirvana, round(nirvana * 0.35, 2))] : []) + (len(nPoints) > 0 ? [str.dpsPts(len(nPoints), round(len(nPoints) * 0.15, 2))] : []) + (indexOf(owned, "totem") >= 0 ? [str.dpsTotem] : []) + (job == "elder" ? [str.dpsElder] : []) + (zN >= 2 ? [str.dpsStar] : []), " · ")], [str.dpsPace, "2 s", str.dpsPaceD], [str.dpsBeasts, "${len(freed)}/${len(beasts)}", str.dpsBeastsD], [str.dpsWeak, "×2.5", str.dpsWeakD]] + (job == "elder" ? [[str.elderJob, "×2", str.dpsTwoD]] : []) + (any(freed, b => b.id == "fire") ? [[str.bFire, "+${round(beastDmg * 0.4, 1)}", str.dpsBurnD]] : []) + (hasHowl ? [[str.dpsHowl, "×3", str.dpsHowlD]] : []) + (hasCo ? [[str.coNames[coK], "${round(beastDmg * 3, 1)}", str.dpsEverySp(coCost)]] : []) + [[str.dpsSpirit, "${round(beastDrain, 2)}", str.dpsSpiritD]]) + relicRow
@@ -12748,7 +12781,7 @@ widget "black mage" {
                   Text { text: dd.d; font: pixfont; fontSize: 11; color: #c4ccf4 }
                   if !got {
                     Progress { value: have; max: dd.n; color: done ? #ffe070 : #8ae0ff; track: #0a1040 }
-                    Text { text: str.progress(have, dd.n) + " · " + str.rewardLine(dd.g, dd.x); font: pixfont; fontSize: 11; color: #c4ccf4 }
+                    Text { text: str.progress(have, dd.n) + " · " + (dd.sk != null ? str.rewardSk(dd.sk) : str.rewardLine(dd.g, dd.x)); font: pixfont; fontSize: 11; color: #c4ccf4 }
                   }
                 }
                 if got {
@@ -12762,7 +12795,7 @@ widget "black mage" {
                         gil = gil + dd.g
                         xp = xp + dd.x
                         deeds = deeds + [dd.id]
-                        say = {at: T, text: str.claimedMsg, color: #ffe070}
+                        say = {at: T, text: dd.id == "chan" ? str.chanGot : str.claimedMsg, color: #ffe070}
                       }
                     }
                   }
